@@ -1,0 +1,13 @@
+@MyBarber.Api_HostAddress = http://localhost:5161
+
+POST {{MyBarber.Api_HostAddress}}/api/auth/register
+Accept: application/json
+Content-Type: application/json
+Accept-Language: fr-FR
+
+{
+  "fullName": "Example Person",
+  "email": "person@example.com",
+  "phone": "+212600000000",
+  "password": "ExamplePassword123!"
+}

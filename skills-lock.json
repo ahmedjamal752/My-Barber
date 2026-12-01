@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "skills": {
+    "dotnet-best-practices": {
+      "source": "github/awesome-copilot",
+      "commit": "2824beb742e016ff49afa323849982ffadecbf67",
+      "sourceType": "github",
+      "skillPath": "skills/dotnet-best-practices/SKILL.md",
+      "computedHash": "2e386d6bb04d6e0c706faa8755059d961c57d9319dab2ce19c41d28198cc7be9"
+    }
+  }
+}

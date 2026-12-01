@@ -10,25 +10,11 @@ npx @react-native-reusables/cli@latest init
 
 ## Getting Started
 
-To run the development server:
+See [RUNNING_THE_PROJECT.md](./RUNNING_THE_PROJECT.md) for complete instructions to run the API, database, and Expo app on a PC and phone.
 
-```bash
-    npm run dev
-    # or
-    yarn dev
-    # or
-    pnpm dev
-    # or
-    bun dev
-```
+## Test on a phone over Wi-Fi
 
-This will start the Expo Dev Server. Open the app in:
-
-- **iOS**: press `i` to launch in the iOS simulator _(Mac only)_
-- **Android**: press `a` to launch in the Android emulator
-- **Web**: press `w` to run in a browser
-
-You can also scan the QR code using the [Expo Go](https://expo.dev/go) app on your device. This project fully supports running in Expo Go for quick testing on physical devices.
+See [PHONE_TESTING.md](./PHONE_TESTING.md) for the phone-specific checklist.
 
 ## Adding components
 

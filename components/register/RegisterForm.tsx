@@ -1,4 +1,3 @@
-import { router } from "expo-router";
 import React from "react";
 import { useState } from "react";
 import {
@@ -15,7 +14,7 @@ import { useAppStore } from "../../lib/store";
 
 export default function RegisterForm() {
   const router = useRouter();
-  const { loginAs, addClient } = useAppStore();
+  const { register } = useAppStore();
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -23,8 +22,9 @@ export default function RegisterForm() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleRegister = () => {
+  const handleRegister = async () => {
     if (!name.trim() || !email.trim() || !phone.trim() || !password.trim()) {
       Alert.alert("Champs incomplets", "Veuillez remplir tous les champs obligatoires.");
       return;
@@ -45,31 +45,26 @@ export default function RegisterForm() {
       return;
     }
 
-    // Add client to store
-    addClient({
-      name: name.trim(),
-      email: email.trim(),
-      phone: phone.trim(),
-      notes: "Compte créé via l'application mobile",
-    });
-
-    // Auto login as client
-    loginAs("client", {
-      name: name.trim(),
-      email: email.trim(),
-      phone: phone.trim(),
-    });
-
-    Alert.alert(
-      "Bienvenue !",
-      `Félicitations ${name}, votre compte My Barber a été créé avec succès.`,
-      [
-        {
-          text: "Découvrir les services",
-          onPress: () => router.replace("/client"),
-        },
-      ]
-    );
+    setIsSubmitting(true);
+    try {
+      await register({
+        fullName: name.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+        password,
+      });
+      router.replace({
+        pathname: "/login",
+        params: { registered: "true" },
+      });
+    } catch (error) {
+      Alert.alert(
+        "Inscription impossible",
+        error instanceof Error ? error.message : "Une erreur est survenue. Veuillez réessayer.",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -123,6 +118,7 @@ export default function RegisterForm() {
           value={password}
           onChangeText={setPassword}
           secureTextEntry={!showPassword}
+          autoComplete="new-password"
         />
         <TouchableOpacity
           onPress={() => setShowPassword(!showPassword)}
@@ -146,6 +142,7 @@ export default function RegisterForm() {
           value={confirmPassword}
           onChangeText={setConfirmPassword}
           secureTextEntry={!showPassword}
+          autoComplete="new-password"
         />
       </View>
 
@@ -153,8 +150,9 @@ export default function RegisterForm() {
         style={styles.button}
         onPress={handleRegister}
         activeOpacity={0.85}
+        disabled={isSubmitting}
       >
-        <Text style={styles.buttonText}>Créer mon compte</Text>
+        <Text style={styles.buttonText}>{isSubmitting ? "CRÉATION..." : "Créer mon compte"}</Text>
         <Ionicons name="checkmark-circle-outline" size={20} color="#171717" />
       </TouchableOpacity>
     </View>

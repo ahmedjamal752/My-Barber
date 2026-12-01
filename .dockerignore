@@ -1,0 +1,11 @@
+.git
+.env
+.env.*
+!.env.example
+.staff-bootstrap.env
+node_modules
+.expo
+dist
+web-build
+AuthenticationService/**/bin
+AuthenticationService/**/obj

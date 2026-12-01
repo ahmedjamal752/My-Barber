@@ -7,6 +7,22 @@ export default function DashboardHeader() {
   const router = useRouter();
   const { currentUser, logout } = useAppStore();
 
+  const handleLogout = async () => {
+    let logoutError: unknown;
+    try {
+      await logout();
+    } catch (error) {
+      logoutError = error;
+    }
+    router.replace("/");
+    if (logoutError) {
+      Alert.alert(
+        "Déconnexion locale",
+        "Votre session a été supprimée de cet appareil, mais le serveur n'a pas confirmé la révocation.",
+      );
+    }
+  };
+
   const handleProfilePress = () => {
     Alert.alert(
       currentUser?.name || "Espace Administrateur",
@@ -24,8 +40,7 @@ export default function DashboardHeader() {
           text: "Déconnexion",
           style: "destructive",
           onPress: () => {
-            logout();
-            router.replace("/");
+            void handleLogout();
           },
         },
         {

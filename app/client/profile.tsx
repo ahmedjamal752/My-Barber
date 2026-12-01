@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   View,
   Text,
@@ -6,6 +7,7 @@ import {
   TouchableOpacity,
   Alert,
   Linking,
+  Modal,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -17,19 +19,29 @@ import ClientTabBar from "../../components/client/ClientTabBar";
 export default function ClientProfileScreen() {
   const router = useRouter();
   const { currentUser, logout } = useAppStore();
+  const [logoutConfirmationVisible, setLogoutConfirmationVisible] = useState(false);
 
   const handleLogout = () => {
-    Alert.alert("Déconnexion", "Voulez-vous vous déconnecter de votre compte ?", [
-      { text: "Annuler", style: "cancel" },
-      {
-        text: "Se déconnecter",
-        style: "destructive",
-        onPress: () => {
-          logout();
-          router.replace("/");
-        },
-      },
-    ]);
+    setLogoutConfirmationVisible(true);
+  };
+
+  const performLogout = async () => {
+    router.replace("/");
+    let logoutError: unknown;
+    try {
+      await logout();
+    } catch (error) {
+      logoutError = error;
+    }
+    if (logoutError) {
+      const message =
+        "Votre session a été supprimée de cet appareil, mais le serveur n'a pas confirmé la révocation.";
+      if (typeof globalThis.alert === "function") {
+        globalThis.alert(message);
+      } else {
+        Alert.alert("Déconnexion locale", message);
+      }
+    }
   };
 
   const handleCallSalon = () => {
@@ -43,14 +55,14 @@ export default function ClientProfileScreen() {
       {/* Header */}
       <View style={styles.header}>
         <Text style={styles.title}>Mon Profil</Text>
-        <TouchableOpacity
+        {currentUser && currentUser.role !== "client" && <TouchableOpacity
           style={styles.adminSwitch}
           onPress={() => router.push("/admin")}
           activeOpacity={0.8}
         >
           <Ionicons name="shield-checkmark" size={14} color="#171717" />
           <Text style={styles.adminSwitchText}>Mode Admin</Text>
-        </TouchableOpacity>
+        </TouchableOpacity>}
       </View>
 
       <ScrollView
@@ -64,9 +76,9 @@ export default function ClientProfileScreen() {
             <Ionicons name="person" size={32} color="#B8955A" />
           </View>
 
-          <Text style={styles.userName}>{currentUser?.name || "Ahmed Jamaleddine"}</Text>
-          <Text style={styles.userEmail}>{currentUser?.email || "ahmed@barber.com"}</Text>
-          <Text style={styles.userPhone}>{currentUser?.phone || "+212 612 345 678"}</Text>
+          <Text style={styles.userName}>{currentUser?.fullName ?? ""}</Text>
+          <Text style={styles.userEmail}>{currentUser?.email ?? ""}</Text>
+          <Text style={styles.userPhone}>{currentUser?.phone ?? ""}</Text>
 
           <View style={styles.statusPill}>
             <Ionicons name="sparkles" size={12} color="#171717" />
@@ -157,6 +169,41 @@ export default function ClientProfileScreen() {
           <Text style={styles.logoutBtnText}>Se déconnecter</Text>
         </TouchableOpacity>
       </ScrollView>
+
+      <Modal
+        animationType="fade"
+        transparent
+        visible={logoutConfirmationVisible}
+        onRequestClose={() => setLogoutConfirmationVisible(false)}
+      >
+        <View style={styles.logoutModalOverlay}>
+          <View style={styles.logoutModal}>
+            <Text style={styles.logoutModalTitle}>Déconnexion</Text>
+            <Text style={styles.logoutModalMessage}>
+              Voulez-vous vous déconnecter de votre compte ?
+            </Text>
+            <View style={styles.logoutModalActions}>
+              <TouchableOpacity
+                style={styles.logoutCancelButton}
+                onPress={() => setLogoutConfirmationVisible(false)}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.logoutCancelText}>Annuler</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.logoutConfirmButton}
+                onPress={() => {
+                  setLogoutConfirmationVisible(false);
+                  void performLogout();
+                }}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.logoutConfirmText}>Se déconnecter</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       <ClientTabBar />
     </SafeAreaView>
@@ -411,5 +458,60 @@ const styles = StyleSheet.create({
     color: "#B8955A",
     fontWeight: "bold",
     fontSize: 14,
+  },
+  logoutModalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.75)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 20,
+  },
+  logoutModal: {
+    width: "100%",
+    maxWidth: 400,
+    backgroundColor: "#252525",
+    borderRadius: 16,
+    padding: 24,
+    borderWidth: 1,
+    borderColor: "#3a3a3a",
+  },
+  logoutModalTitle: {
+    color: "#B8955A",
+    fontSize: 20,
+    fontWeight: "bold",
+    marginBottom: 10,
+  },
+  logoutModalMessage: {
+    color: "#D8C3A5",
+    fontSize: 15,
+    lineHeight: 22,
+    marginBottom: 24,
+  },
+  logoutModalActions: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    gap: 12,
+  },
+  logoutCancelButton: {
+    paddingVertical: 12,
+    paddingHorizontal: 18,
+    borderRadius: 8,
+    backgroundColor: "#383838",
+    alignItems: "center",
+  },
+  logoutCancelText: {
+    color: "#D8C3A5",
+    fontWeight: "600",
+  },
+  logoutConfirmButton: {
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 8,
+    backgroundColor: "#B8955A",
+    alignItems: "center",
+  },
+  logoutConfirmText: {
+    color: "#171717",
+    fontWeight: "bold",
   },
 });

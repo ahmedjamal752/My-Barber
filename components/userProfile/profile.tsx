@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ScrollView,
   View,
@@ -14,6 +14,7 @@ import {
 } from "react-native";
 
 import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import ProfileHeader from "./ProfileHeader";
@@ -21,19 +22,19 @@ import ProfileSection from "./ProfileSection";
 import ProfileRow from "./ProfileRow";
 
 import type { User } from "./user";
+import { useAppStore } from "../../lib/store";
 
-// TODO: Replace with data from your auth context / API.
-const MOCK_USER: User = {
-  id: "1",
-  fullName: "Youssef El Amrani",
-  email: "youssef@email.com",
-  phone: "+212 6 12 34 56 78",
+const EMPTY_PROFILE: User = {
+  id: "",
+  fullName: "",
+  email: "",
+  phone: "",
   role: "client",
   language: "fr",
   notificationsEnabled: true,
-  memberSince: "janvier 2026",
-  totalBookings: 12,
-  upcomingBookings: 1,
+  memberSince: "",
+  totalBookings: 0,
+  upcomingBookings: 0,
 };
 
 type Appointment = {
@@ -74,7 +75,30 @@ const LANGUAGE_LABELS = {
 type EditableField = "fullName" | "email" | "phone";
 
 export default function UserProfileScreen() {
-  const [user, setUser] = useState<User>(MOCK_USER);
+  const router = useRouter();
+  const { currentUser, changePassword, authReady, logout } = useAppStore();
+  const [user, setUser] = useState<User>(EMPTY_PROFILE);
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  useEffect(() => {
+    if (authReady && !currentUser && !isLoggingOut) {
+      router.replace("/login");
+    }
+  }, [authReady, currentUser, isLoggingOut, router]);
+
+  useEffect(() => {
+    if (currentUser) {
+      setUser((previous) => ({
+        ...previous,
+        id: currentUser.id,
+        fullName: currentUser.fullName,
+        email: currentUser.email,
+        phone: currentUser.phone ?? "",
+        role: currentUser.role,
+      }));
+    }
+  }, [currentUser]);
 
   // Language modal
   const [languageModalVisible, setLanguageModalVisible] = useState(false);
@@ -189,16 +213,16 @@ export default function UserProfileScreen() {
   };
 
   // Submit password change
-  const handleChangePassword = () => {
+  const handleChangePassword = async () => {
     if (!currentPassword) {
       Alert.alert("Erreur", "Veuillez saisir votre mot de passe actuel.");
       return;
     }
 
-    if (newPassword.length < 8) {
+    if (newPassword.length < 6) {
       Alert.alert(
         "Erreur",
-        "Le nouveau mot de passe doit contenir au moins 8 caractères."
+        "Le nouveau mot de passe doit contenir au moins 6 caractères."
       );
       return;
     }
@@ -216,11 +240,21 @@ export default function UserProfileScreen() {
       return;
     }
 
-    // TODO: Replace with API call to change password.
-    console.log("Change password", { currentPassword, newPassword });
-
-    closePasswordModal();
-    Alert.alert("Succès", "Votre mot de passe a été modifié.");
+    setIsChangingPassword(true);
+    try {
+      await changePassword(currentPassword, newPassword);
+      closePasswordModal();
+      Alert.alert("Succès", "Votre mot de passe a été modifié. Veuillez vous reconnecter.", [
+        { text: "OK", onPress: () => router.replace("/login") },
+      ]);
+    } catch (error) {
+      Alert.alert(
+        "Modification impossible",
+        error instanceof Error ? error.message : "Une erreur est survenue. Veuillez réessayer.",
+      );
+    } finally {
+      setIsChangingPassword(false);
+    }
   };
 
   // Handle profile photo selection
@@ -244,11 +278,30 @@ export default function UserProfileScreen() {
         {
           text: "Se déconnecter",
           style: "destructive",
-          onPress: () => console.log("Logout"),
-          // TODO: Clear session + redirect to welcome.
+          onPress: () => {
+            void performLogout();
+          },
         },
       ]
     );
+  };
+
+  const performLogout = async () => {
+    setIsLoggingOut(true);
+    router.replace("/");
+    let logoutError: unknown;
+    try {
+      await logout();
+    } catch (error) {
+      logoutError = error;
+    }
+
+    if (logoutError) {
+      Alert.alert(
+        "Déconnexion locale",
+        "Votre session a été supprimée de cet appareil, mais le serveur n'a pas confirmé la révocation.",
+      );
+    }
   };
 
   // Delete account
@@ -486,8 +539,11 @@ export default function UserProfileScreen() {
                   style={styles.saveButton}
                   onPress={handleChangePassword}
                   activeOpacity={0.8}
+                  disabled={isChangingPassword}
                 >
-                  <Text style={styles.saveButtonText}>Enregistrer</Text>
+                  <Text style={styles.saveButtonText}>
+                    {isChangingPassword ? "Enregistrement..." : "Enregistrer"}
+                  </Text>
                 </TouchableOpacity>
               </View>
             </View>

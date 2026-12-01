@@ -26,7 +26,7 @@ export default function ClientHomeScreen() {
       <View style={styles.header}>
         <View>
           <Text style={styles.greeting}>Bonjour,</Text>
-          <Text style={styles.name}>{currentUser?.name || "Ahmed Jamaleddine"}</Text>
+          <Text style={styles.name}>{currentUser?.fullName ?? ""}</Text>
         </View>
 
         <View style={styles.headerRight}>
@@ -35,13 +35,15 @@ export default function ClientHomeScreen() {
             <Text style={styles.pointsText}>140 pts</Text>
           </View>
 
-          <TouchableOpacity
-            style={styles.adminSwitchBtn}
-            onPress={() => router.push("/admin")}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="shield-checkmark-outline" size={18} color="#B8955A" />
-          </TouchableOpacity>
+          {currentUser && currentUser.role !== "client" && (
+            <TouchableOpacity
+              style={styles.adminSwitchBtn}
+              onPress={() => router.push("/admin")}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="shield-checkmark-outline" size={18} color="#B8955A" />
+            </TouchableOpacity>
+          )}
         </View>
       </View>
 

@@ -16,6 +16,22 @@ export default function AdminSettingsScreen() {
   const router = useRouter();
   const { currentUser, logout, barbers } = useAppStore();
 
+  const performLogout = async () => {
+    let logoutError: unknown;
+    try {
+      await logout();
+    } catch (error) {
+      logoutError = error;
+    }
+    router.replace("/");
+    if (logoutError) {
+      Alert.alert(
+        "Déconnexion locale",
+        "Votre session a été supprimée de cet appareil, mais le serveur n'a pas confirmé la révocation.",
+      );
+    }
+  };
+
   const handleLogout = () => {
     Alert.alert("Déconnexion", "Êtes-vous sûr de vouloir vous déconnecter ?", [
       { text: "Annuler", style: "cancel" },
@@ -23,8 +39,7 @@ export default function AdminSettingsScreen() {
         text: "Déconnexion",
         style: "destructive",
         onPress: () => {
-          logout();
-          router.replace("/");
+          void performLogout();
         },
       },
     ]);

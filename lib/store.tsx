@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, ReactNode } from "react";
+import React, { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import {
   Service,
   Barber,
@@ -9,26 +9,35 @@ import {
   INITIAL_APPOINTMENTS,
   INITIAL_CLIENTS,
 } from "./mockData";
+import {
+  ApiMessage,
+  AuthSession,
+  AuthUser,
+  ApiError,
+  authApi,
+  refreshTokenStorage,
+} from "./authApi";
 
-interface UserProfile {
-  name: string;
-  email: string;
-  phone: string;
-  role: "client" | "admin";
-}
+type AppUser = AuthUser & { name: string };
 
 interface AppContextType {
   services: Service[];
   barbers: Barber[];
   appointments: Appointment[];
   clients: Client[];
-  currentUser: UserProfile | null;
+  currentUser: AppUser | null;
+  accessToken: string | null;
+  authReady: boolean;
+  login: (email: string, password: string) => Promise<AuthSession>;
+  register: (details: { fullName: string; email: string; phone: string; password: string }) => Promise<ApiMessage>;
+  requestPasswordReset: (email: string) => Promise<ApiMessage>;
+  resetPassword: (email: string, token: string, newPassword: string) => Promise<ApiMessage>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
   addService: (newService: Omit<Service, "id">) => void;
   addClient: (newClient: Omit<Client, "id" | "appointmentsCount" | "lastVisit">) => void;
   addAppointment: (newAppointment: Omit<Appointment, "id">) => void;
   updateAppointmentStatus: (id: string, status: Appointment["status"]) => void;
-  loginAs: (role: "client" | "admin", userDetails?: Partial<UserProfile>) => void;
-  logout: () => void;
+  logout: () => Promise<void>;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -38,72 +47,134 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [barbers] = useState<Barber[]>(INITIAL_BARBERS);
   const [appointments, setAppointments] = useState<Appointment[]>(INITIAL_APPOINTMENTS);
   const [clients, setClients] = useState<Client[]>(INITIAL_CLIENTS);
-  const [currentUser, setCurrentUser] = useState<UserProfile | null>({
-    name: "Ahmed Jamaleddine",
-    email: "ahmed@barber.com",
-    phone: "+212 612 345 678",
-    role: "client",
-  });
+  const [currentUser, setCurrentUser] = useState<AppUser | null>(null);
+  const [accessToken, setAccessToken] = useState<string | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    const restoreSession = async () => {
+      try {
+        const refreshToken = await refreshTokenStorage.get();
+        if (refreshToken) {
+          const session = await authApi<AuthSession>("refresh", { body: { refreshToken } });
+          await refreshTokenStorage.set(session.refreshToken);
+          if (active) {
+            setCurrentUser({ ...session.user, name: session.user.fullName });
+            setAccessToken(session.accessToken);
+          }
+        }
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) {
+          await refreshTokenStorage.clear();
+        } else {
+          console.error("Could not restore the authentication session.", error);
+        }
+      } finally {
+        if (active) {
+          setAuthReady(true);
+        }
+      }
+    };
+
+    void restoreSession();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const applySession = async (session: AuthSession): Promise<AuthSession> => {
+    await refreshTokenStorage.set(session.refreshToken);
+    setCurrentUser({ ...session.user, name: session.user.fullName });
+    setAccessToken(session.accessToken);
+    return session;
+  };
+
+  const login = async (email: string, password: string) =>
+    applySession(await authApi<AuthSession>("login", { body: { email, password } }));
+
+  const register = (details: { fullName: string; email: string; phone: string; password: string }) =>
+    authApi<ApiMessage>("register", { body: details });
+
+  const requestPasswordReset = (email: string) =>
+    authApi<ApiMessage>("forgot-password", { body: { email } });
+
+  const resetPassword = (email: string, token: string, newPassword: string) =>
+    authApi<ApiMessage>("reset-password", { body: { email, token, newPassword } });
+
+  const changePassword = async (currentPassword: string, newPassword: string) => {
+    if (!accessToken) {
+      throw new Error("You must be signed in to change your password.");
+    }
+    await authApi<void>("change-password", {
+      method: "POST",
+      body: { currentPassword, newPassword },
+      accessToken,
+    });
+    setCurrentUser(null);
+    setAccessToken(null);
+    await refreshTokenStorage.clear();
+  };
 
   const addService = (newService: Omit<Service, "id">) => {
     const id = `s-${Date.now()}`;
-    setServices((prev) => [
-      {
-        id,
-        ...newService,
-      },
-      ...prev,
-    ]);
+    setServices((previous) => [{ id, ...newService }, ...previous]);
   };
 
   const addClient = (newClient: Omit<Client, "id" | "appointmentsCount" | "lastVisit">) => {
     const id = `c-${Date.now()}`;
-    setClients((prev) => [
-      {
-        id,
-        ...newClient,
-        appointmentsCount: 0,
-        lastVisit: "Nouveau",
-      },
-      ...prev,
+    setClients((previous) => [
+      { id, ...newClient, appointmentsCount: 0, lastVisit: "Nouveau" },
+      ...previous,
     ]);
   };
 
   const addAppointment = (newAppointment: Omit<Appointment, "id">) => {
-    const id = `apt-${Date.now()}`;
-    const created: Appointment = {
-      id,
-      ...newAppointment,
-    };
-    setAppointments((prev) => [created, ...prev]);
-
-    // Also update or add client appointments count
-    setClients((prev) =>
-      prev.map((c) =>
-        c.name.toLowerCase() === newAppointment.clientName.toLowerCase()
-          ? { ...c, appointmentsCount: c.appointmentsCount + 1, lastVisit: "Aujourd'hui" }
-          : c
-      )
+    const created: Appointment = { id: `apt-${Date.now()}`, ...newAppointment };
+    setAppointments((previous) => [created, ...previous]);
+    setClients((previous) =>
+      previous.map((client) =>
+        client.name.toLowerCase() === newAppointment.clientName.toLowerCase()
+          ? { ...client, appointmentsCount: client.appointmentsCount + 1, lastVisit: "Aujourd'hui" }
+          : client,
+      ),
     );
   };
 
   const updateAppointmentStatus = (id: string, status: Appointment["status"]) => {
-    setAppointments((prev) =>
-      prev.map((apt) => (apt.id === id ? { ...apt, status } : apt))
+    setAppointments((previous) =>
+      previous.map((appointment) => (appointment.id === id ? { ...appointment, status } : appointment)),
     );
   };
 
-  const loginAs = (role: "client" | "admin", userDetails?: Partial<UserProfile>) => {
-    setCurrentUser({
-      name: userDetails?.name || (role === "admin" ? "Karim Amrani (Admin)" : "Ahmed Jamaleddine"),
-      email: userDetails?.email || (role === "admin" ? "admin@mybarber.ma" : "client@mybarber.ma"),
-      phone: userDetails?.phone || "+212 612 345 678",
-      role,
-    });
-  };
+  const logout = async () => {
+    let logoutError: unknown;
+    let refreshToken: string | null = null;
+    try {
+      refreshToken = await refreshTokenStorage.get();
+    } catch (error) {
+      logoutError = error;
+    }
 
-  const logout = () => {
     setCurrentUser(null);
+    setAccessToken(null);
+    try {
+      await refreshTokenStorage.clear();
+    } catch (error) {
+      logoutError ??= error;
+    }
+
+    if (refreshToken) {
+      try {
+        await authApi<void>("logout", { body: { refreshToken } });
+      } catch (error) {
+        logoutError ??= error;
+      }
+    }
+
+    if (logoutError) {
+      throw logoutError;
+    }
   };
 
   return (
@@ -114,11 +185,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
         appointments,
         clients,
         currentUser,
+        accessToken,
+        authReady,
+        login,
+        register,
+        requestPasswordReset,
+        resetPassword,
+        changePassword,
         addService,
         addClient,
         addAppointment,
         updateAppointmentStatus,
-        loginAs,
         logout,
       }}
     >

@@ -1,0 +1,86 @@
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-mybarber}
+      MYSQL_USER: ${MYSQL_USER:-mybarber}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+    ports:
+      - "${MYSQL_HOST_PORT:-3307}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$${MYSQL_ROOT_PASSWORD}\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  migrate:
+    build:
+      context: .
+      dockerfile: AuthenticationService/Dockerfile
+    entrypoint: ["/app/efbundle"]
+    command:
+      - "--connection"
+      - "Server=mysql;Port=3306;Database=${MYSQL_DATABASE:-mybarber};User=${MYSQL_USER:-mybarber};Password=${MYSQL_PASSWORD};"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: "Server=mysql;Port=3306;Database=${MYSQL_DATABASE:-mybarber};User=${MYSQL_USER:-mybarber};Password=${MYSQL_PASSWORD};"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      dockerfile: AuthenticationService/Dockerfile
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__DefaultConnection: "Server=mysql;Port=3306;Database=${MYSQL_DATABASE:-mybarber};User=${MYSQL_USER:-mybarber};Password=${MYSQL_PASSWORD};"
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:?Set JWT_SIGNING_KEY in .env}
+      Jwt__Issuer: MyBarber.Api
+      Jwt__Audience: MyBarber.Mobile
+      Jwt__AccessTokenMinutes: 15
+      Jwt__RefreshTokenDays: 30
+      Email__Host: smtp.gmail.com
+      Email__Port: 587
+      Email__FromAddress: ${GMAIL_ADDRESS:?Set GMAIL_ADDRESS in .env}
+      Email__FromName: My Barber
+      Email__UserName: ${GMAIL_ADDRESS:?Set GMAIL_ADDRESS in .env}
+      Email__Password: ${GMAIL_APP_PASSWORD:?Set GMAIL_APP_PASSWORD in .env}
+      Email__UseTls: "true"
+      AuthLinks__BaseUrl: ${AUTH_LINKS_BASE_URL:-http://localhost:8081}
+      Cors__AllowedOrigins__0: http://localhost:8081
+      Cors__AllowedOrigins__1: http://127.0.0.1:8081
+      DataProtection__KeysPath: /var/dpkeys
+    ports:
+      - "${API_HOST_PORT:-8080}:8080"
+    volumes:
+      - data_protection_keys:/var/dpkeys
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  expo:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      EXPO_PUBLIC_API_URL: "http://${PHONE_HOST_IP:?Set PHONE_HOST_IP in .env}:8080"
+      REACT_NATIVE_PACKAGER_HOSTNAME: ${PHONE_HOST_IP:?Set PHONE_HOST_IP in .env}
+    ports:
+      - "${EXPO_HOST_PORT:-8081}:8081"
+    depends_on:
+      - api
+    tty: true
+
+volumes:
+  mysql_data:
+  data_protection_keys:

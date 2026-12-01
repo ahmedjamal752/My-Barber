@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="RequiredField" xml:space="preserve"><value>Ce champ est obligatoire.</value></data>
+  <data name="InvalidEmail" xml:space="preserve"><value>Veuillez saisir une adresse email valide.</value></data>
+  <data name="FullNameTooLong" xml:space="preserve"><value>Le nom complet ne peut pas dépasser 100 caractères.</value></data>
+  <data name="EmailTooLong" xml:space="preserve"><value>L’adresse email ne peut pas dépasser 256 caractères.</value></data>
+  <data name="PhoneTooLong" xml:space="preserve"><value>Le numéro de téléphone ne peut pas dépasser 32 caractères.</value></data>
+  <data name="PasswordLength" xml:space="preserve"><value>Le mot de passe doit contenir entre 6 et 128 caractères.</value></data>
+  <data name="EmailAlreadyRegistered" xml:space="preserve"><value>Un compte associé à cette adresse email existe déjà.</value></data>
+  <data name="PasswordTooShort" xml:space="preserve"><value>Le mot de passe doit contenir au moins 6 caractères.</value></data>
+  <data name="RegistrationFailed" xml:space="preserve"><value>Les informations d’inscription ne sont pas valides.</value></data>
+  <data name="RegistrationSucceeded" xml:space="preserve"><value>Votre compte a été créé. Vous pouvez maintenant vous connecter.</value></data>
+  <data name="CheckYourInbox" xml:space="preserve"><value>Si cette adresse est associée à un compte, un email de réinitialisation a été envoyé.</value></data>
+  <data name="LoginFailed" xml:space="preserve"><value>Connexion impossible. Vérifiez votre adresse email et votre mot de passe.</value></data>
+  <data name="PasswordReset" xml:space="preserve"><value>Votre mot de passe a été réinitialisé. Vous pouvez vous connecter.</value></data>
+  <data name="PasswordChanged" xml:space="preserve"><value>Votre mot de passe a été modifié.</value></data>
+  <data name="InvalidToken" xml:space="preserve"><value>Ce lien est invalide ou expiré. Demandez-en un nouveau.</value></data>
+</root>
