@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.DataProtection;
 using MyBarber.Core.Auth;
 using MyBarber.Infrastructure;
 using MyBarber.Infrastructure.Auth;
+using MyBarber.Infrastructure.Salon;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
@@ -67,6 +68,12 @@ if (args.Contains("--bootstrap-staff", StringComparer.Ordinal))
     await scope.ServiceProvider.GetRequiredService<IStaffProvisioner>()
         .ProvisionAsync(request, CancellationToken.None);
     return;
+}
+
+if (app.Configuration.GetValue("Seed:Catalog", true))
+{
+    await using var seedScope = app.Services.CreateAsyncScope();
+    await SalonSeeder.SeedAsync(seedScope.ServiceProvider.GetRequiredService<AuthDbContext>());
 }
 
 var supportedCultures = new[] { new CultureInfo("en-US"), new CultureInfo("fr-FR") };

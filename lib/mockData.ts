@@ -285,7 +285,17 @@ export const INITIAL_CLIENTS: Client[] = [
   },
 ];
 
-export const SALON_INFO = {
+export interface SalonInfo {
+  name: string;
+  tagline: string;
+  address: string;
+  phone: string;
+  whatsapp: string;
+  openingHours: string;
+  instagram: string;
+}
+
+export const SALON_INFO: SalonInfo = {
   name: "MY BARBER SHOP",
   tagline: "L'art du rasage et de la coiffure masculine d'exception",
   address: "142 Boulevard d'Anfa, Casablanca",

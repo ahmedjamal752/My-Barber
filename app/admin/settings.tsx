@@ -10,11 +10,10 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useAppStore } from "../../lib/store";
-import { SALON_INFO } from "../../lib/mockData";
 
 export default function AdminSettingsScreen() {
   const router = useRouter();
-  const { currentUser, logout, barbers } = useAppStore();
+  const { currentUser, logout, barbers, salon: SALON_INFO } = useAppStore();
 
   const performLogout = async () => {
     let logoutError: unknown;

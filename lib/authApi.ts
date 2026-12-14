@@ -36,12 +36,19 @@ export class ApiError extends Error {
 const API_BASE_URL = (process.env.EXPO_PUBLIC_API_URL || "http://localhost:8080").replace(/\/+$/, "");
 const REFRESH_TOKEN_KEY = "mybarber.refresh-token";
 
-export async function authApi<T>(
+export function authApi<T>(
   path: string,
   options: { method?: string; body?: unknown; accessToken?: string } = {},
 ): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}/api/auth/${path}`, {
-    method: options.method ?? "POST",
+  return apiRequest<T>(`auth/${path}`, { method: options.method ?? "POST", ...options });
+}
+
+export async function apiRequest<T>(
+  path: string,
+  options: { method?: string; body?: unknown; accessToken?: string } = {},
+): Promise<T> {
+  const response = await fetch(`${API_BASE_URL}/api/${path}`, {
+    method: options.method ?? "GET",
     headers: {
       ...(options.body === undefined ? {} : { "Content-Type": "application/json" }),
       ...(options.accessToken ? { Authorization: `Bearer ${options.accessToken}` } : {}),

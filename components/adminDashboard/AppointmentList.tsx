@@ -27,6 +27,12 @@ export default function AppointmentList({ limit, showFilters = true }: Props) {
 
   const displayed = limit ? filtered.slice(0, limit) : filtered;
 
+  const changeStatus = (id: string, status: Appointment["status"]) => {
+    updateAppointmentStatus(id, status).catch((error) =>
+      Alert.alert("Erreur", error instanceof Error ? error.message : "Mise à jour impossible."),
+    );
+  };
+
   const handleAction = (item: Appointment) => {
     Alert.alert(
       `Rendez-vous : ${item.clientName}`,
@@ -43,17 +49,17 @@ export default function AppointmentList({ limit, showFilters = true }: Props) {
         item.status !== "Confirmé"
           ? {
               text: "Marquer Confirmé",
-              onPress: () => updateAppointmentStatus(item.id, "Confirmé"),
+              onPress: () => changeStatus(item.id, "Confirmé"),
             }
           : {
               text: "Marquer Terminé",
-              onPress: () => updateAppointmentStatus(item.id, "Terminé"),
+              onPress: () => changeStatus(item.id, "Terminé"),
             },
         item.status !== "Annulé"
           ? {
               text: "Annuler ce RDV",
               style: "destructive",
-              onPress: () => updateAppointmentStatus(item.id, "Annulé"),
+              onPress: () => changeStatus(item.id, "Annulé"),
             }
           : { text: "Fermer", style: "cancel" },
         { text: "Fermer", style: "cancel" },

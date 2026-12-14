@@ -12,6 +12,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useAppStore } from "../../lib/store";
+import DatePickerField, { toIsoDate } from "../../components/DatePickerField";
+import { formatDateLabel } from "../../lib/salonApi";
 import ClientTabBar from "../../components/client/ClientTabBar";
 
 const TIME_SLOTS = [
@@ -28,14 +30,24 @@ const TIME_SLOTS = [
   "19:00",
 ];
 
-const DATE_OPTIONS = [
-  { label: "Aujourd'hui", day: "23 Nov" },
-  { label: "Demain", day: "24 Nov" },
-  { label: "Mercredi", day: "25 Nov" },
-  { label: "Jeudi", day: "26 Nov" },
-  { label: "Vendredi", day: "27 Nov" },
-  { label: "Samedi", day: "28 Nov" },
-];
+const DATE_OPTIONS = Array.from({ length: 7 }, (_, offset) => {
+  const date = new Date();
+  date.setDate(date.getDate() + offset);
+  const label =
+    offset === 0
+      ? "Aujourd'hui"
+      : offset === 1
+        ? "Demain"
+        : date.toLocaleDateString("fr-FR", { weekday: "long" }).replace(/^./, (c) => c.toUpperCase());
+  return { iso: toIsoDate(date), label, day: date.toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) };
+});
+
+const isPastSlot = (dateIso: string, slot: string) => {
+  if (dateIso !== toIsoDate(new Date())) return false;
+  const [h, m] = slot.split(":").map(Number);
+  const now = new Date();
+  return h * 60 + m <= now.getHours() * 60 + now.getMinutes();
+};
 
 export default function ClientBookScreen() {
   const router = useRouter();
@@ -43,35 +55,48 @@ export default function ClientBookScreen() {
 
   const [selectedServiceId, setSelectedServiceId] = useState<string>(services[0]?.id || "");
   const [selectedBarberId, setSelectedBarberId] = useState<string>(barbers[0]?.id || "");
-  const [selectedDate, setSelectedDate] = useState<string>("Aujourd'hui");
-  const [selectedTime, setSelectedTime] = useState<string>("11:00");
+  const [selectedDate, setSelectedDate] = useState<string>(toIsoDate(new Date()));
+  const [selectedTime, setSelectedTime] = useState<string>("");
   const [clientName, setClientName] = useState(currentUser?.name || "Ahmed Jamaleddine");
   const [clientPhone, setClientPhone] = useState(currentUser?.phone || "+212 612 345 678");
 
   const currentService = services.find((s) => s.id === selectedServiceId) || services[0];
   const currentBarber = barbers.find((b) => b.id === selectedBarberId) || barbers[0];
 
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
+    if (!currentService || !currentBarber) {
+      Alert.alert("Chargement", "Les prestations ne sont pas encore chargées. Réessayez dans un instant.");
+      return;
+    }
+    if (!selectedTime || isPastSlot(selectedDate, selectedTime)) {
+      Alert.alert("Horaire", "Veuillez choisir un créneau horaire disponible.");
+      return;
+    }
     if (!clientName.trim() || !clientPhone.trim()) {
       Alert.alert("Coordonnées", "Veuillez renseigner votre nom et votre numéro de téléphone.");
       return;
     }
 
-    addAppointment({
-      clientName: clientName.trim(),
-      clientPhone: clientPhone.trim(),
-      clientEmail: currentUser?.email || "client@mybarber.ma",
-      serviceName: currentService.name,
-      barberName: currentBarber.name,
-      date: selectedDate,
-      time: selectedTime,
-      price: currentService.price,
-      status: "Confirmé",
-    });
+    try {
+      await addAppointment({
+        clientName: clientName.trim(),
+        clientPhone: clientPhone.trim(),
+        clientEmail: currentUser?.email || "client@mybarber.ma",
+        serviceName: currentService.name,
+        barberName: currentBarber.name,
+        date: selectedDate,
+        time: selectedTime,
+        price: currentService.price,
+        status: "Confirmé",
+      });
+    } catch (error) {
+      Alert.alert("Réservation impossible", error instanceof Error ? error.message : "Veuillez réessayer.");
+      return;
+    }
 
     Alert.alert(
       "Réservation confirmée !",
-      `Votre rendez-vous pour ${currentService.name} avec ${currentBarber.name} (${selectedDate} à ${selectedTime}) est validé.\n\nVous avez gagné +20 points de fidélité !`,
+      `Votre rendez-vous pour ${currentService.name} avec ${currentBarber.name} (${formatDateLabel(selectedDate)} à ${selectedTime}) est validé.\n\nVous avez gagné +20 points de fidélité !`,
       [
         {
           text: "Voir mes rendez-vous",
@@ -189,12 +214,12 @@ export default function ClientBookScreen() {
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.datesRow}>
           {DATE_OPTIONS.map((d) => {
-            const isSelected = selectedDate === d.label;
+            const isSelected = selectedDate === d.iso;
             return (
               <TouchableOpacity
                 key={d.label}
                 style={[styles.dateCard, isSelected && styles.selectedDateCard]}
-                onPress={() => setSelectedDate(d.label)}
+                onPress={() => setSelectedDate(d.iso)}
                 activeOpacity={0.8}
               >
                 <Text style={[styles.dateLabel, isSelected && styles.selectedDateText]}>
@@ -208,6 +233,8 @@ export default function ClientBookScreen() {
           })}
         </ScrollView>
 
+        <DatePickerField value={selectedDate} onChange={setSelectedDate} />
+
         {/* Étape 4 : Heure */}
         <View style={styles.stepHeader}>
           <View style={styles.stepBadge}>
@@ -217,7 +244,7 @@ export default function ClientBookScreen() {
         </View>
 
         <View style={styles.timesGrid}>
-          {TIME_SLOTS.map((t) => {
+          {TIME_SLOTS.filter((t) => !isPastSlot(selectedDate, t)).map((t) => {
             const isSelected = selectedTime === t;
             return (
               <TouchableOpacity
@@ -270,29 +297,29 @@ export default function ClientBookScreen() {
 
           <View style={styles.summaryRow}>
             <Text style={styles.summaryItemLabel}>Prestation :</Text>
-            <Text style={styles.summaryItemValue}>{currentService.name}</Text>
+            <Text style={styles.summaryItemValue}>{currentService?.name}</Text>
           </View>
 
           <View style={styles.summaryRow}>
             <Text style={styles.summaryItemLabel}>Barbier :</Text>
-            <Text style={styles.summaryItemValue}>{currentBarber.name}</Text>
+            <Text style={styles.summaryItemValue}>{currentBarber?.name}</Text>
           </View>
 
           <View style={styles.summaryRow}>
             <Text style={styles.summaryItemLabel}>Date & Heure :</Text>
             <Text style={styles.summaryItemValue}>
-              {selectedDate} à {selectedTime}
+              {formatDateLabel(selectedDate)} à {selectedTime}
             </Text>
           </View>
 
           <View style={styles.summaryRow}>
             <Text style={styles.summaryItemLabel}>Durée estimée :</Text>
-            <Text style={styles.summaryItemValue}>{currentService.duration} minutes</Text>
+            <Text style={styles.summaryItemValue}>{currentService?.duration} minutes</Text>
           </View>
 
           <View style={styles.summaryTotalRow}>
             <Text style={styles.totalLabel}>Total à régler sur place :</Text>
-            <Text style={styles.totalPrice}>{currentService.price} DH</Text>
+            <Text style={styles.totalPrice}>{currentService?.price} DH</Text>
           </View>
 
           <TouchableOpacity

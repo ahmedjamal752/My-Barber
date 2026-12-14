@@ -27,7 +27,7 @@ type Props = {
   subtitle: string;
   buttonText: string;
   fields: FormField[];
-  onSubmitData?: (values: Record<string, string>) => void;
+  onSubmitData?: (values: Record<string, string>) => void | Promise<void>;
 };
 
 export default function CreateForm({
@@ -47,7 +47,7 @@ export default function CreateForm({
     return init;
   });
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     const emptyField = fields.find((f) => !values[f.key]?.trim());
     if (emptyField) {
       Alert.alert("Champs manquants", `Veuillez remplir le champ : "${emptyField.name}".`);
@@ -63,7 +63,12 @@ export default function CreateForm({
     }
 
     if (onSubmitData) {
-      onSubmitData(values);
+      try {
+        await onSubmitData(values);
+      } catch (error) {
+        Alert.alert("Erreur", error instanceof Error ? error.message : "Enregistrement impossible.");
+        return;
+      }
     }
 
     Alert.alert(

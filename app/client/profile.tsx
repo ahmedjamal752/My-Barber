@@ -13,12 +13,11 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useAppStore } from "../../lib/store";
-import { SALON_INFO } from "../../lib/mockData";
 import ClientTabBar from "../../components/client/ClientTabBar";
 
 export default function ClientProfileScreen() {
   const router = useRouter();
-  const { currentUser, logout } = useAppStore();
+  const { currentUser, logout, salon: SALON_INFO } = useAppStore();
   const [logoutConfirmationVisible, setLogoutConfirmationVisible] = useState(false);
 
   const handleLogout = () => {

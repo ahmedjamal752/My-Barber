@@ -12,12 +12,12 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useAppStore } from "../../lib/store";
-import { SALON_INFO, Appointment } from "../../lib/mockData";
+import { Appointment } from "../../lib/mockData";
 import ClientTabBar from "../../components/client/ClientTabBar";
 
 export default function ClientAppointmentsScreen() {
   const router = useRouter();
-  const { appointments, updateAppointmentStatus, currentUser } = useAppStore();
+  const { appointments, updateAppointmentStatus, currentUser, salon: SALON_INFO } = useAppStore();
   const [filter, setFilter] = useState<"Tous" | "À venir" | "Terminé" | "Annulé">("Tous");
 
   // In mock mode, we show appointments or filter by user's name if matching
@@ -36,9 +36,13 @@ export default function ClientAppointmentsScreen() {
         {
           text: "Oui, annuler",
           style: "destructive",
-          onPress: () => {
-            updateAppointmentStatus(item.id, "Annulé");
-            Alert.alert("Annulé", "Votre rendez-vous a été annulé.");
+          onPress: async () => {
+            try {
+              await updateAppointmentStatus(item.id, "Annulé");
+              Alert.alert("Annulé", "Votre rendez-vous a été annulé.");
+            } catch (error) {
+              Alert.alert("Erreur", error instanceof Error ? error.message : "Annulation impossible.");
+            }
           },
         },
       ]

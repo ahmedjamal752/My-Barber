@@ -4,8 +4,8 @@ import { useAppStore } from "../../lib/store";
 export default function AddClientScreen() {
   const { addClient } = useAppStore();
 
-  const handleCreate = (values: Record<string, string>) => {
-    addClient({
+  const handleCreate = async (values: Record<string, string>) => {
+    await addClient({
       name: values.name,
       phone: values.phone,
       email: values.email,

@@ -139,3 +139,18 @@ Validation errors use `ValidationProblemDetails`; invalid credentials and invali
 ## Scope note
 
 This backend replaces mock authentication only. Salon services, appointments, barbers, loyalty details, and related demo content still use the frontend's existing mock data; those business APIs and schema are not part of this authentication stack.
+
+## Salon API
+
+| Endpoint | Access |
+| --- | --- |
+| `GET /api/services`, `GET /api/barbers`, `GET /api/salon` | public |
+| `POST/PUT/DELETE /api/services`, `/api/barbers`, `PUT /api/salon` | admin |
+| `GET /api/appointments` | authenticated (clients see their own, barbers theirs, admins all) |
+| `GET /api/appointments/booked?barberId=&date=yyyy-MM-dd` | authenticated; busy ranges |
+| `POST /api/appointments` | client (pending) or admin (confirmed); 409 on barber overlap |
+| `PATCH /api/appointments/{id}/status` | clients may only cancel their own; staff any status |
+| `GET /api/clients` | admin, barber |
+| `POST /api/clients` | admin |
+
+Catalogue defaults (services, barbers, salon info) are seeded on first start when the tables are empty; set `Seed__Catalog=false` to disable. The salon time zone for "no past bookings" is `Salon:TimeZone` (default `Africa/Casablanca`).

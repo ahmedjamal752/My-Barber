@@ -4,8 +4,8 @@ import { useAppStore } from "../../lib/store";
 export default function AddServiceScreen() {
   const { addService } = useAppStore();
 
-  const handleCreate = (values: Record<string, string>) => {
-    addService({
+  const handleCreate = async (values: Record<string, string>) => {
+    await addService({
       name: values.name,
       category: (values.category as any) || "Coupe",
       price: parseFloat(values.price) || 80,

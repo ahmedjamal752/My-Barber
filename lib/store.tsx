@@ -1,14 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, ReactNode } from "react";
-import {
-  Service,
-  Barber,
-  Appointment,
-  Client,
-  INITIAL_SERVICES,
-  INITIAL_BARBERS,
-  INITIAL_APPOINTMENTS,
-  INITIAL_CLIENTS,
-} from "./mockData";
+import { Service, Barber, Appointment, Client, SalonInfo, SALON_INFO } from "./mockData";
+import { mapAppointment, mapClient, labelToIsoDate, salonApi } from "./salonApi";
 import {
   ApiMessage,
   AuthSession,
@@ -25,6 +17,9 @@ interface AppContextType {
   barbers: Barber[];
   appointments: Appointment[];
   clients: Client[];
+  salon: SalonInfo;
+  dataError: string | null;
+  refreshData: () => Promise<void>;
   currentUser: AppUser | null;
   accessToken: string | null;
   authReady: boolean;
@@ -33,20 +28,22 @@ interface AppContextType {
   requestPasswordReset: (email: string) => Promise<ApiMessage>;
   resetPassword: (email: string, token: string, newPassword: string) => Promise<ApiMessage>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
-  addService: (newService: Omit<Service, "id">) => void;
-  addClient: (newClient: Omit<Client, "id" | "appointmentsCount" | "lastVisit">) => void;
-  addAppointment: (newAppointment: Omit<Appointment, "id">) => void;
-  updateAppointmentStatus: (id: string, status: Appointment["status"]) => void;
+  addService: (newService: Omit<Service, "id">) => Promise<void>;
+  addClient: (newClient: Omit<Client, "id" | "appointmentsCount" | "lastVisit">) => Promise<void>;
+  addAppointment: (newAppointment: Omit<Appointment, "id">) => Promise<void>;
+  updateAppointmentStatus: (id: string, status: Appointment["status"]) => Promise<void>;
   logout: () => Promise<void>;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [services, setServices] = useState<Service[]>(INITIAL_SERVICES);
-  const [barbers] = useState<Barber[]>(INITIAL_BARBERS);
-  const [appointments, setAppointments] = useState<Appointment[]>(INITIAL_APPOINTMENTS);
-  const [clients, setClients] = useState<Client[]>(INITIAL_CLIENTS);
+  const [services, setServices] = useState<Service[]>([]);
+  const [barbers, setBarbers] = useState<Barber[]>([]);
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [clients, setClients] = useState<Client[]>([]);
+  const [salon, setSalon] = useState<SalonInfo>(SALON_INFO);
+  const [dataError, setDataError] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<AppUser | null>(null);
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [authReady, setAuthReady] = useState(false);
@@ -83,6 +80,51 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  const loadPublicData = async () => {
+    const [apiServices, apiBarbers, apiSalon] = await Promise.all([
+      salonApi.services(),
+      salonApi.barbers(),
+      salonApi.salon(),
+    ]);
+    setServices(apiServices);
+    setBarbers(apiBarbers);
+    setSalon(apiSalon);
+  };
+
+  const loadPrivateData = async (token: string, role: AuthUser["role"]) => {
+    const [apiAppointments, apiClients] = await Promise.all([
+      salonApi.appointments(token),
+      role === "client" ? Promise.resolve([]) : salonApi.clients(token),
+    ]);
+    setAppointments(apiAppointments.map(mapAppointment));
+    setClients(apiClients.map(mapClient));
+  };
+
+  const refreshData = async () => {
+    try {
+      await loadPublicData();
+      if (accessToken && currentUser) {
+        await loadPrivateData(accessToken, currentUser.role);
+      }
+      setDataError(null);
+    } catch (error) {
+      console.error("Could not load salon data.", error);
+      setDataError(error instanceof Error ? error.message : "Impossible de charger les données.");
+    }
+  };
+
+  useEffect(() => {
+    void refreshData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accessToken, currentUser?.id]);
+
+  const requireToken = (): string => {
+    if (!accessToken) {
+      throw new Error("Vous devez être connecté.");
+    }
+    return accessToken;
+  };
+
   const applySession = async (session: AuthSession): Promise<AuthSession> => {
     await refreshTokenStorage.set(session.refreshToken);
     setCurrentUser({ ...session.user, name: session.user.fullName });
@@ -113,37 +155,51 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
     setCurrentUser(null);
     setAccessToken(null);
+    setAppointments([]);
+    setClients([]);
     await refreshTokenStorage.clear();
   };
 
-  const addService = (newService: Omit<Service, "id">) => {
-    const id = `s-${Date.now()}`;
-    setServices((previous) => [{ id, ...newService }, ...previous]);
+  const addService = async (newService: Omit<Service, "id">) => {
+    const created = await salonApi.createService(requireToken(), newService);
+    setServices((previous) => [created, ...previous]);
   };
 
-  const addClient = (newClient: Omit<Client, "id" | "appointmentsCount" | "lastVisit">) => {
-    const id = `c-${Date.now()}`;
-    setClients((previous) => [
-      { id, ...newClient, appointmentsCount: 0, lastVisit: "Nouveau" },
-      ...previous,
-    ]);
+  const addClient = async (newClient: Omit<Client, "id" | "appointmentsCount" | "lastVisit">) => {
+    const created = await salonApi.createClient(requireToken(), {
+      name: newClient.name,
+      phone: newClient.phone,
+      email: newClient.email,
+      notes: newClient.notes,
+    });
+    setClients((previous) => [mapClient(created), ...previous]);
   };
 
-  const addAppointment = (newAppointment: Omit<Appointment, "id">) => {
-    const created: Appointment = { id: `apt-${Date.now()}`, ...newAppointment };
-    setAppointments((previous) => [created, ...previous]);
-    setClients((previous) =>
-      previous.map((client) =>
-        client.name.toLowerCase() === newAppointment.clientName.toLowerCase()
-          ? { ...client, appointmentsCount: client.appointmentsCount + 1, lastVisit: "Aujourd'hui" }
-          : client,
-      ),
-    );
+  const addAppointment = async (newAppointment: Omit<Appointment, "id">) => {
+    const service = services.find((item) => item.name === newAppointment.serviceName);
+    const barber = barbers.find((item) => item.name === newAppointment.barberName);
+    if (!service || !barber) {
+      throw new Error("Prestation ou barbier introuvable.");
+    }
+    const created = await salonApi.createAppointment(requireToken(), {
+      serviceId: service.id,
+      barberId: barber.id,
+      date: labelToIsoDate(newAppointment.date),
+      time: newAppointment.time,
+      clientName: newAppointment.clientName,
+      clientPhone: newAppointment.clientPhone,
+      clientEmail: currentUser?.role === "admin" ? newAppointment.clientEmail : undefined,
+    });
+    setAppointments((previous) => [mapAppointment(created), ...previous]);
+    if (currentUser && currentUser.role !== "client") {
+      await loadPrivateData(requireToken(), currentUser.role);
+    }
   };
 
-  const updateAppointmentStatus = (id: string, status: Appointment["status"]) => {
+  const updateAppointmentStatus = async (id: string, status: Appointment["status"]) => {
+    const updated = await salonApi.updateAppointmentStatus(requireToken(), id, status);
     setAppointments((previous) =>
-      previous.map((appointment) => (appointment.id === id ? { ...appointment, status } : appointment)),
+      previous.map((appointment) => (appointment.id === id ? mapAppointment(updated) : appointment)),
     );
   };
 
@@ -158,6 +214,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     setCurrentUser(null);
     setAccessToken(null);
+    setAppointments([]);
+    setClients([]);
     try {
       await refreshTokenStorage.clear();
     } catch (error) {
@@ -184,6 +242,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         barbers,
         appointments,
         clients,
+        salon,
+        dataError,
+        refreshData,
         currentUser,
         accessToken,
         authReady,

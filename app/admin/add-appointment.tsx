@@ -1,3 +1,5 @@
+import DatePickerField, { toIsoDate } from "../../components/DatePickerField";
+import { formatDateLabel } from "../../lib/salonApi";
 import { useState } from "react";
 import {
   View,
@@ -28,7 +30,11 @@ const TIME_SLOTS = [
   "19:00",
 ];
 
-const DATE_OPTIONS = ["Aujourd'hui", "Demain", "Après-demain", "Samedi", "Dimanche"];
+const DATE_OPTIONS = [0, 1, 2].map((offset) => {
+  const date = new Date();
+  date.setDate(date.getDate() + offset);
+  return { iso: toIsoDate(date), label: ["Aujourd'hui", "Demain", "Après-demain"][offset] };
+});
 
 export default function AddAppointmentScreen() {
   const router = useRouter();
@@ -41,11 +47,11 @@ export default function AddAppointmentScreen() {
 
   const [selectedServiceId, setSelectedServiceId] = useState<string>(services[0]?.id || "");
   const [selectedBarberId, setSelectedBarberId] = useState<string>(barbers[0]?.id || "");
-  const [selectedDate, setSelectedDate] = useState<string>("Aujourd'hui");
+  const [selectedDate, setSelectedDate] = useState<string>(toIsoDate(new Date()));
   const [selectedTime, setSelectedTime] = useState<string>("11:30");
   const [notes, setNotes] = useState("");
 
-  const handleSave = () => {
+  const handleSave = async () => {
     let clientName = "";
     let clientPhone = "";
 
@@ -69,17 +75,22 @@ export default function AddAppointmentScreen() {
     const service = services.find((s) => s.id === selectedServiceId) || services[0];
     const barber = barbers.find((b) => b.id === selectedBarberId) || barbers[0];
 
-    addAppointment({
-      clientName,
-      clientPhone,
-      clientEmail: `${clientName.toLowerCase().replace(/\s+/g, ".")}@gmail.com`,
-      serviceName: service.name,
-      barberName: barber.name,
-      date: selectedDate,
-      time: selectedTime,
-      price: service.price,
-      status: "Confirmé",
-    });
+    try {
+      await addAppointment({
+        clientName,
+        clientPhone,
+        clientEmail: `${clientName.toLowerCase().replace(/\s+/g, ".")}@gmail.com`,
+        serviceName: service.name,
+        barberName: barber.name,
+        date: selectedDate,
+        time: selectedTime,
+        price: service.price,
+        status: "Confirmé",
+      });
+    } catch (error) {
+      Alert.alert("Réservation impossible", error instanceof Error ? error.message : "Veuillez réessayer.");
+      return;
+    }
 
     Alert.alert(
       "Rendez-vous planifié !",
@@ -238,20 +249,22 @@ export default function AddAppointmentScreen() {
         <Text style={styles.sectionTitle}>4. Jour</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsRow}>
           {DATE_OPTIONS.map((d) => {
-            const isSelected = selectedDate === d;
+            const isSelected = selectedDate === d.iso;
             return (
               <TouchableOpacity
-                key={d}
+                key={d.iso}
                 style={[styles.chip, isSelected && styles.selectedChip]}
-                onPress={() => setSelectedDate(d)}
+                onPress={() => setSelectedDate(d.iso)}
               >
                 <Text style={[styles.chipText, isSelected && styles.selectedChipText]}>
-                  {d}
+                  {d.label}
                 </Text>
               </TouchableOpacity>
             );
           })}
         </ScrollView>
+
+        <DatePickerField value={selectedDate} onChange={setSelectedDate} />
 
         <Text style={styles.sectionTitle}>5. Heure</Text>
         <View style={styles.timeGrid}>
@@ -277,7 +290,7 @@ export default function AddAppointmentScreen() {
             <Text style={styles.summaryLabel}>Total prestation</Text>
             <Text style={styles.summaryPrice}>{currentService?.price || 90} DH</Text>
             <Text style={styles.summaryMeta}>
-              {selectedDate} à {selectedTime}
+              {formatDateLabel(selectedDate)} à {selectedTime}
             </Text>
           </View>
 
